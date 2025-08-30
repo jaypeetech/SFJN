@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Leaderboard ✨</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lobster&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #23074d 0%, #000000 100%);
+            color: #e5e7eb;
+        }
+        .main-header {
+            font-family: 'Lobster', cursive;
+            background: linear-gradient(to right, #f857a6, #ff5858);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .gradient-btn {
+            background-image: linear-gradient(to right, #c026d3 0%, #ef4444 51%, #c026d3 100%);
+            background-size: 200% auto;
+            transition: all 0.3s ease-in-out;
+        }
+        .gradient-btn:hover {
+            background-position: right center;
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #ef4444;
+            cursor: pointer;
+            border-radius: 50%;
+            margin-top: -6px;
+            transition: transform 0.2s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.7);
+        }
+        input[type=range]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #ef4444;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        .modal-backdrop {
+            transition: opacity 0.3s ease-in-out;
+        }
+        .modal-content {
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .card {
+            background-color: rgba(26, 20, 35, 0.6);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="text-gray-200">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-4xl min-h-screen">
+        <header class="text-center mb-10">
+            <h1 class="text-5xl md:text-6xl font-bold main-header">The Live Leaderboard</h1>
+            <p class="text-red-400 mt-3 text-lg">See who comes out on top!</p>
+        </header>
+
+        <!-- Form to Add a New Person -->
+        <div class="card p-6 rounded-2xl shadow-lg shadow-red-500/10 mb-8">
+            <h2 class="text-xl font-semibold mb-4 text-red-300">Add Someone New</h2>
+            <form id="add-person-form" class="flex flex-col sm:flex-row gap-4">
+                <input type="text" id="person-name" placeholder="Enter a name..." class="flex-grow w-full px-4 py-3 bg-gray-900/50 border border-red-400/30 text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 transition placeholder-gray-500" required>
+                <button type="submit" class="gradient-btn text-white font-semibold px-6 py-3 rounded-lg hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900 focus:ring-red-500 transition duration-200 shadow-md">
+                    Add to the List
+                </button>
+            </form>
+            <div id="form-message" class="mt-3 text-sm text-red-400"></div>
+        </div>
+
+        <!-- Leaderboard -->
+        <div>
+            <h2 class="text-3xl font-bold mb-4 main-header text-center">Rankings</h2>
+            <div id="leaderboard" class="space-y-4">
+                <div id="loader" class="text-center py-8">
+                    <p class="text-gray-400">Loading the rankings...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rating Modal -->
+    <div id="rating-modal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 modal-backdrop opacity-0 pointer-events-none">
+        <div class="card rounded-2xl shadow-2xl shadow-red-500/20 w-full max-w-lg p-6 md:p-8 modal-content transform scale-90">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-200">Rate <span id="modal-person-name" class="main-header text-3xl"></span></h2>
+                <button id="close-modal-btn" class="text-gray-400 hover:text-red-400 transition transform hover:rotate-90 duration-300">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form id="rating-form">
+                <div id="rating-attributes" class="space-y-5">
+                    <!-- Attribute sliders will be injected here -->
+                </div>
+                <div id="rating-error" class="mt-4 text-red-400 text-sm"></div>
+                <button type="submit" class="w-full mt-6 gradient-btn text-white font-semibold py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900 focus:ring-red-500 transition duration-200 shadow-md">Submit Rating</button>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        // Firebase Imports
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, doc, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Firebase Configuration ---
+        // The __firebase_config variable is provided by the environment.
+        // The object below is a fallback for local development.
+        const firebaseConfig = typeof __firebase_config !== 'undefined' 
+            ? JSON.parse(__firebase_config) 
+            : {
+                apiKey: "AIzaSyCehdoUD0hzVWv5JnThtjGTTwCOcZLcUWc",
+                authDomain: "ratta-681f7.firebaseapp.com",
+                projectId: "ratta-681f7",
+                storageBucket: "ratta-681f7.appspot.com",
+                messagingSenderId: "1019645334335",
+                appId: "1:1019645334335:web:169f6e9196fc8c857a798a"
+              };
+            
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-rating-app';
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // --- App State & Constants ---
+        // A more standard, general-purpose set of attributes
+        const attributes = [
+            "Boobs", "ass", "Waist", "Neck", "Height",
+            "Face", "Aura", "Hair", "Legs", "Color"
+        ];
+        const peopleCollectionPath = `/artifacts/${appId}/public/data/people`;
+        
+        // --- DOM Elements ---
+        const addPersonForm = document.getElementById('add-person-form');
+        const personNameInput = document.getElementById('person-name');
+        const formMessage = document.getElementById('form-message');
+        const leaderboardDiv = document.getElementById('leaderboard');
+        const loader = document.getElementById('loader');
+        
+        const modal = document.getElementById('rating-modal');
+        const modalPersonName = document.getElementById('modal-person-name');
+        const ratingForm = document.getElementById('rating-form');
+        const ratingAttributesDiv = document.getElementById('rating-attributes');
+        const ratingError = document.getElementById('rating-error');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+
+        // --- Main Logic ---
+        async function main() {
+            try {
+                await signInAnonymously(auth);
+                console.log("Signed in anonymously.");
+                setupEventListeners();
+                listenForLeaderboardUpdates();
+            } catch (error) {
+                console.error("Critical Error: Anonymous sign-in failed:", error);
+                leaderboardDiv.innerHTML = `<p class="text-red-400 text-center font-semibold">Could not connect to the service. Check console for details.</p>`;
+            }
+        }
+
+        function setupEventListeners() {
+            addPersonForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const name = personNameInput.value.trim();
+                if (name) {
+                    try {
+                        await addDoc(collection(db, peopleCollectionPath), {
+                            name: name,
+                            totalPoints: 0,
+                            ratingCount: 0,
+                            averageScore: 0,
+                            createdAt: serverTimestamp()
+                        });
+                        personNameInput.value = '';
+                        formMessage.textContent = '';
+                    } catch (error) {
+                        console.error("Error adding document: ", error);
+                        formMessage.textContent = 'Failed to add person. Please try again.';
+                    }
+                }
+            });
+            
+            ratingForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const personId = e.target.dataset.personId;
+                if (!personId) return;
+
+                const personRef = doc(db, peopleCollectionPath, personId);
+                let currentRatingSum = 0;
+                const formData = new FormData(ratingForm);
+                for (const value of formData.values()) {
+                    currentRatingSum += parseInt(value, 10);
+                }
+
+                try {
+                    await runTransaction(db, async (transaction) => {
+                        const personDoc = await transaction.get(personRef);
+                        if (!personDoc.exists()) throw "Document does not exist!";
+
+                        const oldTotalPoints = personDoc.data().totalPoints || 0;
+                        const oldRatingCount = personDoc.data().ratingCount || 0;
+                        
+                        const newTotalPoints = oldTotalPoints + currentRatingSum;
+                        const newRatingCount = oldRatingCount + 1;
+                        const newAverageScore = (newTotalPoints / (newRatingCount * 10));
+
+                        transaction.update(personRef, { 
+                            totalPoints: newTotalPoints, 
+                            ratingCount: newRatingCount,
+                            averageScore: newAverageScore
+                        });
+                    });
+                    closeModal();
+                } catch (error) {
+                    console.error("Transaction failed: ", error);
+                    ratingError.textContent = "Failed to submit rating. Please try again.";
+                }
+            });
+            
+            closeModalBtn.addEventListener('click', closeModal);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeModal();
+            });
+        }
+
+        function listenForLeaderboardUpdates() {
+            const q = query(collection(db, peopleCollectionPath), orderBy("averageScore", "desc"), orderBy("createdAt", "asc"));
+            
+            onSnapshot(q, (snapshot) => {
+                loader.style.display = 'none';
+                if (snapshot.empty) {
+                    leaderboardDiv.innerHTML = '<p class="text-center text-gray-400">No one is on the list yet. Add someone!</p>';
+                    return;
+                }
+                
+                leaderboardDiv.innerHTML = '';
+                let rank = 1;
+                snapshot.forEach(doc => {
+                    const person = doc.data();
+                    const personId = doc.id;
+                    const leaderboardItem = createLeaderboardItem(person, personId, rank++);
+                    leaderboardDiv.appendChild(leaderboardItem);
+                });
+            }, (error) => {
+                console.error("Error fetching leaderboard data: ", error);
+                leaderboardDiv.innerHTML = `<p class="text-center text-red-400 font-semibold">Error loading leaderboard data. Check Firestore rules.</p>`;
+            });
+        }
+
+        function createLeaderboardItem(person, id, rank) {
+            const item = document.createElement('div');
+            item.className = 'card p-4 rounded-2xl shadow-lg shadow-red-500/10 flex items-center justify-between transition-all duration-300 hover:shadow-xl hover:shadow-red-500/20 hover:-translate-y-1.5 hover:scale-105';
+            
+            const score = person.averageScore ? person.averageScore.toFixed(2) : '0.00';
+            const scoreColor = getScoreColor(person.averageScore);
+
+            item.innerHTML = `
+                <div class="flex items-center gap-4">
+                    <div class="text-2xl font-bold text-red-400 w-10 text-center">${rank}</div>
+                    <div>
+                        <p class="font-semibold text-lg text-gray-200">${escapeHTML(person.name)}</p>
+                        <p class="text-sm text-pink-400">${person.ratingCount} ratings</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="text-right">
+                        <p class="text-3xl font-bold ${scoreColor}">${score}</p>
+                        <p class="text-xs text-gray-500">Avg. Score</p>
+                    </div>
+                    <button data-id="${id}" data-name="${escapeHTML(person.name)}" class="rate-btn gradient-btn text-white font-semibold px-5 py-2 rounded-full transform hover:scale-105 transition">
+                        Rate
+                    </button>
+                </div>
+            `;
+            
+            item.querySelector('.rate-btn').addEventListener('click', () => openModal(id, person.name));
+            return item;
+        }
+        
+        function openModal(personId, personName) {
+            modalPersonName.textContent = escapeHTML(personName);
+            ratingForm.dataset.personId = personId;
+            ratingError.textContent = '';
+            
+            ratingAttributesDiv.innerHTML = '';
+            attributes.forEach(attr => {
+                const sliderHTML = `
+                    <div class="grid grid-cols-5 items-center gap-2">
+                        <label for="${attr}" class="col-span-2 text-sm font-medium text-gray-300">${attr}</label>
+                        <input type="range" id="${attr}" name="${attr}" min="1" max="10" value="5" class="col-span-2 w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
+                        <span id="val-${attr}" class="col-span-1 text-center font-semibold text-red-400">5</span>
+                    </div>
+                `;
+                ratingAttributesDiv.insertAdjacentHTML('beforeend', sliderHTML);
+                
+                const slider = ratingAttributesDiv.querySelector(`#${attr}`);
+                const valueSpan = ratingAttributesDiv.querySelector(`#val-${attr}`);
+                slider.addEventListener('input', () => valueSpan.textContent = slider.value);
+            });
+
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            modal.querySelector('.modal-content').classList.remove('scale-90');
+        }
+
+        function closeModal() {
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            modal.querySelector('.modal-content').classList.add('scale-90');
+        }
+        
+        function getScoreColor(score) {
+            if (score >= 8) return 'text-green-400';
+            if (score >= 5) return 'text-amber-400';
+            if (score > 0) return 'text-rose-400';
+            return 'text-gray-400';
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>"']/g, match => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[match]);
+        }
+
+        main();
+    </script>
+</body>
+</html>
+
